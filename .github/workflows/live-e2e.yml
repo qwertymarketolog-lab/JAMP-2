@@ -73,6 +73,27 @@ jobs:
         run: alembic upgrade head
       - name: Prepare evidence output directory
         run: mkdir -p tests/e2e/artifacts
+      - name: MOEX reachability probe
+        if: inputs.target == 'moex' || inputs.target == 'both'
+        run: |
+          echo "=== DNS ==="
+          getent hosts iss.moex.com || echo "DNS FAILED"
+          echo "=== curl securities ==="
+          if curl -m 15 -sS -o /dev/null -w "HTTP %{http_code}, DNS %{time_namelookup}s, connect %{time_connect}s, total %{time_total}s\\n" \\
+            "https://iss.moex.com/iss/engines/stock/markets/shares/securities.json?iss.meta=off"; then
+            echo "curl_exit=0"
+          else
+            rc=$?
+            echo "curl_exit=$rc"
+          fi
+          echo "=== curl marketdata ==="
+          if curl -m 15 -sS -o /dev/null -w "HTTP %{http_code}, total %{time_total}s\\n" \\
+            "https://iss.moex.com/iss/engines/stock/markets/shares/securities/SBER.json?iss.meta=off"; then
+            echo "curl_exit=0"
+          else
+            rc=$?
+            echo "curl_exit=$rc"
+          fi
       - name: Run explicitly selected live scenarios
         env:
           JAMP_RUN_LIVE: "1"
